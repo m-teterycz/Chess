@@ -1,6 +1,7 @@
 #include "MoveGenerator.hpp"
 #include "Board.hpp"
 #include "Move.hpp"
+#include "MoveHistory.hpp"
 
 #include <vector>
 #include <array>
@@ -310,18 +311,24 @@ std::vector<Move> MoveGenerator::generatePseudoLegalMoves(int pos, char type, co
     return moves;
 }
 
-int MoveGenerator::perft(int depth, const Board &board){
+int MoveGenerator::perft(int depth, Board &board){
     if (depth == 0){
         return 1;
     }
 
     int nodes = 0;
     for (int i = 0; i < 128; i++){
+        if ((i & 0x88) != 0) {
+            i += 7;
+            continue;
+        }
+        
         if (board.squares[i] != '.' && getPieceColor(i, board) == board.turn){
             std::vector<Move> legal_moves = generateLegalMoves(i, board.squares[i], board);
             for (Move move : legal_moves){
-                Board simulated_board = simulateMove(i, move, board);
-                nodes += perft(depth - 1, simulated_board);
+                MoveHistory history = simulateMove(move, board);
+                nodes += perft(depth - 1, board);
+                undoMove(history, board);
             }
         }
     }
@@ -339,24 +346,101 @@ int MoveGenerator::getKingPos(char color, const Board &board){
     return -1;
 }
 
-Board MoveGenerator::simulateMove(int pos, Move move, const Board &board){
-    Board simulated = board;
-    simulated.moveTo(move);
-    return simulated;
+MoveHistory MoveGenerator::simulateMove(Move move, Board &board){
+    char moved_piece = board.squares[move.from];
+    char captured_piece = board.squares[move.to];
+    int original_en_passant_square = board.en_passant_capture_square;
+    std::array<bool, 4> original_castling_rights = {board.black_castle_left, board.black_castle_right, board.white_castle_left, board.white_castle_right};
+    bool en_passanted = false;
+    bool castle_move = false;
+
+    if (move.to == board.en_passant_capture_square){
+        if (moved_piece == 'p'){
+            en_passanted = true;
+            captured_piece = 'P';
+        } else if (moved_piece == 'P'){
+            en_passanted = true;
+            captured_piece = 'p';
+        }
+    }
+
+    if ((moved_piece == 'k' || moved_piece == 'K') && (abs(move.to - move.from) == 2)){
+        castle_move = true;
+    }
+
+    board.moveTo(move);
+
+    return {move, en_passanted, castle_move, captured_piece, original_en_passant_square, original_castling_rights};
 }
 
-std::vector<Move> MoveGenerator::generateLegalMoves(int pos, char type, const Board &board){
+void MoveGenerator::undoMove(const MoveHistory &history, Board &board){
+    char moved_piece = board.squares[history.move_made.to];
+    board.squares[history.move_made.from] = moved_piece;
+    board.en_passant_capture_square = history.original_en_passant_square;
+    
+    board.black_castle_left = history.original_castling_rights[0];
+    board.black_castle_right = history.original_castling_rights[1];
+    board.white_castle_left = history.original_castling_rights[2];
+    board.white_castle_right = history.original_castling_rights[3];
+
+    board.turn = (board.turn == 'W') ? 'b' : 'W';
+
+    if (history.move_made.promotion != '.') { // Replace '\0' if you use a different empty sentinel
+        moved_piece = (history.move_made.to < 16) ? 'P' : 'p';
+    }
+
+        if (moved_piece == 'K') {
+        board.white_king_pos = history.move_made.from;
+    } else if (moved_piece == 'k') {
+        board.black_king_pos = history.move_made.from;
+    }
+    
+    board.squares[history.move_made.from] = moved_piece;
+
+    if (history.en_passanted){
+        board.squares[history.move_made.to] = '.';
+        int captured_pawn_square = (moved_piece == 'P') ? (history.move_made.to + 16) : (history.move_made.to - 16);
+        board.squares[captured_pawn_square] = history.captured_piece;
+    } else {
+        board.squares[history.move_made.to] = history.captured_piece;
+    }
+
+    if (history.castle_move) {
+        switch (history.move_made.to) {
+            case 6:   // Black kingside (e8 -> g8)
+                board.squares[5] = '.';
+                board.squares[7] = 'r';
+                break;
+            case 2:   // Black queenside (e8 -> c8)
+                board.squares[3] = '.';
+                board.squares[0] = 'r';
+                break;
+            case 118: // White kingside (e1 -> g1)
+                board.squares[117] = '.';
+                board.squares[119] = 'R';
+                break;
+            case 114: // White queenside (e1 -> c1)
+                board.squares[115] = '.';
+                board.squares[112] = 'R';
+                break;
+        }
+    }
+}
+
+std::vector<Move> MoveGenerator::generateLegalMoves(int pos, char type, Board &board){
     std::vector<Move> pseudo_legal_moves = generatePseudoLegalMoves(pos, type, board);
     std::vector<Move> legal_moves;
 
     char enemy_color = (board.turn == 'W') ? 'b' : 'W';
 
     for (Move move : pseudo_legal_moves){
-        Board simulated_board = simulateMove(pos, move, board);
-        int king_pos = getKingPos(board.turn, simulated_board);
-        if (!isSquareAttacked(king_pos, enemy_color, simulated_board)){
+        char original_turn = board.turn;
+        MoveHistory History = simulateMove(move, board);
+        int king_pos = (original_turn == 'W') ? board.white_king_pos : board.black_king_pos;
+        if (!isSquareAttacked(king_pos, enemy_color, board)){
             legal_moves.push_back(move);
         }
+        undoMove(History, board);
     }
 
     return legal_moves;

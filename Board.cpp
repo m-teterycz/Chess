@@ -33,6 +33,11 @@ Board::Board(std::string FEN){
         }
         else{
             squares[board_index] = letter;
+            if (letter == 'K'){
+                white_king_pos = board_index;
+            } else if (letter == 'k'){
+                black_king_pos = board_index;
+            }
             board_index++;
         }
     }
@@ -154,6 +159,9 @@ void Board::moveTo(Move move){
 
     moveCastlingRook(move.from, move.to);
     handleEnPassantCapture(move.from, move.to);
+
+    if (piece == 'K') white_king_pos = move.to;
+    else if (piece == 'k') black_king_pos = move.to;
 
     if (move.promotion != '.'){
         squares[move.to] = move.promotion;

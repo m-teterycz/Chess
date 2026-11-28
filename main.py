@@ -29,7 +29,7 @@ game_over = False
 game.engine_enabled = True
 
 #start = time.time_ns()
-#print(engine.perft(5))
+#print(engine.perft(6))
 #print((time.time_ns() - start) / (10 ** 9))
 
 while running:
