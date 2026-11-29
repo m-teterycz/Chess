@@ -39,6 +39,7 @@ Board::Board(std::string FEN){
                 black_king_pos = board_index;
             }
             board_index++;
+            piece_count++;
         }
     }
 

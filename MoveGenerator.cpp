@@ -14,8 +14,8 @@ bool MoveGenerator::checkEnemy(char piece1, char piece2){
     return false;
 }
 
-bool MoveGenerator::checkValidBounds(int destination){
-    return destination >= 0 && destination < 128 && (destination & 0x88) == 0;
+bool constexpr inline MoveGenerator::checkValidBounds(int destination){
+    return (destination & 0x88) == 0;
 }
 
 bool MoveGenerator::checkValidMove(int pos, int move, const Board &board){
@@ -48,11 +48,11 @@ char MoveGenerator::getPieceColor(int pos, const Board& board){
 }
 
 bool MoveGenerator::isSquareAttacked(int pos, char attacking_color, const Board& board){
-    std::array<int, 8> king_offsets = {1, 16, -1, -16, 15, 17, -15, -17};
-    std::array<int, 4> bishop_offsets = {15, 17, -15, -17};
-    std::array<int, 4> rook_offsets = {1, 16, -1, -16};
-    std::array<int, 2> pawn_offsets = {15, 17};
-    std::array<int, 8> knight_offsets = {14, 18, 31, 33, -14, -18, -31, -33};
+    static constexpr std::array<int, 8> king_offsets = {1, 16, -1, -16, 15, 17, -15, -17};
+    static constexpr std::array<int, 4> bishop_offsets = {15, 17, -15, -17};
+    static constexpr std::array<int, 4> rook_offsets = {1, 16, -1, -16};
+    static constexpr std::array<int, 2> pawn_offsets = {15, 17};
+    static constexpr std::array<int, 8> knight_offsets = {14, 18, 31, 33, -14, -18, -31, -33};
 
     for (const int offset : bishop_offsets){
         int current_square = pos;
@@ -134,8 +134,7 @@ bool MoveGenerator::isSquareAttacked(int pos, char attacking_color, const Board&
 }
 
 
-std::vector<Move> MoveGenerator::generateValidSlidingMoves(int pos, std::span<const int> offsets, const Board &board){
-    std::vector<Move> moves;
+void MoveGenerator::generateValidSlidingMoves(int pos, std::span<const int> offsets, const Board &board, std::vector<Move>& moves){
     for (const int offset : offsets){
         int move = pos;
         while (true) {
@@ -150,23 +149,18 @@ std::vector<Move> MoveGenerator::generateValidSlidingMoves(int pos, std::span<co
             }
         }
     }
-    return moves;
 }
 
-std::vector<Move> MoveGenerator::generateValidHopMoves(int pos, std::span<const int> offsets, const Board &board){
-    std::vector<Move> moves;
+void MoveGenerator::generateValidHopMoves(int pos, std::span<const int> offsets, const Board &board, std::vector<Move>& moves){
     for (int offset : offsets){
         int move = pos + offset;
         if (checkValidMove(pos, move, board)){
             moves.push_back({pos, move});
         }
     }
-    return moves;
 }
 
-std::vector<Move> MoveGenerator::generateCastlingMoves(int pos, const Board &board){
-    std::vector<Move> moves;
-
+void MoveGenerator::generateCastlingMoves(int pos, const Board &board, std::vector<Move>& moves){
     char king_color = getPieceColor(pos, board);
     char attacking_color = (king_color == 'b') ? 'W' : 'b';
 
@@ -221,54 +215,44 @@ std::vector<Move> MoveGenerator::generateCastlingMoves(int pos, const Board &boa
             moves.push_back({pos, 114});
         }
     }
-
-    return moves;
 }
 
-std::vector<Move> MoveGenerator::generatePseudoLegalMoves(int pos, char type, const Board &board){
-    std::vector<Move> moves;
+void MoveGenerator::generatePseudoLegalMoves(int pos, char type, const Board &board, std::vector<Move>& moves){
     if (type == 'N' || type == 'n'){
-        const std::array<int, 8> offsets = {
+        static constexpr std::array<int, 8> offsets = {
             14, 18, 31, 33,
             -14, -18, -31, -33
         };      
-        return generateValidHopMoves(pos, offsets, board);
+        return generateValidHopMoves(pos, offsets, board, moves);
     }
 
     if (type == 'B' || type == 'b'){
-        const std::array<int, 4> offsets = {
+        static constexpr std::array<int, 4> offsets = {
             15, 17, -15, -17
         };
-        return generateValidSlidingMoves(pos, offsets, board);
+        return generateValidSlidingMoves(pos, offsets, board, moves);
     }
     if (type == 'R' || type == 'r'){
-        const std::array<int, 4> offsets = {
+        static constexpr std::array<int, 4> offsets = {
             1, 16, -1, -16
         };
-        return generateValidSlidingMoves(pos, offsets, board);
+        return generateValidSlidingMoves(pos, offsets, board, moves);
     }
     if (type == 'Q' || type == 'q'){
-        const std::array<int, 8> offsets = {
+        static constexpr std::array<int, 8> offsets = {
             1, 16, -1, -16, 15, 17, -15, -17
         };
-        return generateValidSlidingMoves(pos, offsets, board);
+        return generateValidSlidingMoves(pos, offsets, board, moves);
     }
     if (type == 'K' || type == 'k'){
-        const std::array<int, 8> offsets = {
+        static constexpr std::array<int, 8> offsets = {
             1, 16, -1, -16, 15, 17, -15, -17
         };
         
-        std::vector<Move> moves = generateValidHopMoves(pos, offsets, board);
-        std::vector<Move> castling = generateCastlingMoves(pos, board);
-        moves.insert(moves.end(), castling.begin(), castling.end());
-
-        return moves;
-
-        
+        generateValidHopMoves(pos, offsets, board, moves);
+        generateCastlingMoves(pos, board, moves);
     }
     if (type == 'P' || type == 'p'){
-        std::vector<Move> moves;
-
         auto addPawnMove = [&](int destination) {
             int promotion_row = (type == 'P') ? 0 : 7;
 
@@ -283,7 +267,7 @@ std::vector<Move> MoveGenerator::generatePseudoLegalMoves(int pos, char type, co
             }
         };
 
-        std::array<int, 2> attacking_offsets = {15, 17};
+        static constexpr std::array<int, 2> attacking_offsets = {15, 17};
         int destination;
         int direction = (isupper(type)) ? -1 : 1; // works to determine color later
         int start_row = (direction == -1) ? 6 : 1;
@@ -306,15 +290,18 @@ std::vector<Move> MoveGenerator::generatePseudoLegalMoves(int pos, char type, co
                 addPawnMove(destination);
             }
         }
-        return moves;
     }
-    return moves;
 }
 
 int MoveGenerator::perft(int depth, Board &board){
     if (depth == 0){
         return 1;
     }
+
+    std::vector<Move> pseudo_legal_moves;
+    pseudo_legal_moves.reserve(28);
+    std::vector<Move> legal_moves;
+    legal_moves.reserve(64);
 
     int nodes = 0;
     for (int i = 0; i < 128; i++){
@@ -324,13 +311,14 @@ int MoveGenerator::perft(int depth, Board &board){
         }
         
         if (board.squares[i] != '.' && getPieceColor(i, board) == board.turn){
-            std::vector<Move> legal_moves = generateLegalMoves(i, board.squares[i], board);
-            for (Move move : legal_moves){
-                MoveHistory history = simulateMove(move, board);
-                nodes += perft(depth - 1, board);
-                undoMove(history, board);
-            }
+            generateLegalMoves(i, board.squares[i], board, legal_moves, pseudo_legal_moves);
         }
+    }
+
+    for (const Move& move : legal_moves){
+        MoveHistory history = simulateMove(move, board);
+        nodes += perft(depth - 1, board);
+        undoMove(history, board);
     }
     return nodes;
 }
@@ -358,10 +346,16 @@ MoveHistory MoveGenerator::simulateMove(Move move, Board &board){
         if (moved_piece == 'p'){
             en_passanted = true;
             captured_piece = 'P';
+            board.piece_count--;
         } else if (moved_piece == 'P'){
             en_passanted = true;
             captured_piece = 'p';
+            board.piece_count--;
         }
+    }
+
+    if (captured_piece != '.'){
+        board.piece_count--;
     }
 
     if ((moved_piece == 'k' || moved_piece == 'K') && (abs(move.to - move.from) == 2)){
@@ -389,13 +383,17 @@ void MoveGenerator::undoMove(const MoveHistory &history, Board &board){
         moved_piece = (history.move_made.to < 16) ? 'P' : 'p';
     }
 
-        if (moved_piece == 'K') {
+    if (moved_piece == 'K') { // Bring back original king index.
         board.white_king_pos = history.move_made.from;
     } else if (moved_piece == 'k') {
         board.black_king_pos = history.move_made.from;
     }
-    
+
     board.squares[history.move_made.from] = moved_piece;
+
+    if (history.captured_piece != '.'){
+        board.piece_count++;
+    }
 
     if (history.en_passanted){
         board.squares[history.move_made.to] = '.';
@@ -405,21 +403,21 @@ void MoveGenerator::undoMove(const MoveHistory &history, Board &board){
         board.squares[history.move_made.to] = history.captured_piece;
     }
 
-    if (history.castle_move) {
+    if (history.castle_move) { // move the rooks back to the correct spot.
         switch (history.move_made.to) {
-            case 6:   // Black kingside (e8 -> g8)
+            case 6:   // Black kingside
                 board.squares[5] = '.';
                 board.squares[7] = 'r';
                 break;
-            case 2:   // Black queenside (e8 -> c8)
+            case 2:   // Black queenside
                 board.squares[3] = '.';
                 board.squares[0] = 'r';
                 break;
-            case 118: // White kingside (e1 -> g1)
+            case 118: // White kingside
                 board.squares[117] = '.';
                 board.squares[119] = 'R';
                 break;
-            case 114: // White queenside (e1 -> c1)
+            case 114: // White queenside
                 board.squares[115] = '.';
                 board.squares[112] = 'R';
                 break;
@@ -427,13 +425,13 @@ void MoveGenerator::undoMove(const MoveHistory &history, Board &board){
     }
 }
 
-std::vector<Move> MoveGenerator::generateLegalMoves(int pos, char type, Board &board){
-    std::vector<Move> pseudo_legal_moves = generatePseudoLegalMoves(pos, type, board);
-    std::vector<Move> legal_moves;
+void MoveGenerator::generateLegalMoves(int pos, char type, Board &board, std::vector<Move>& legal_moves, std::vector<Move>& pseudo_legal_moves){
+    pseudo_legal_moves.clear();
+    generatePseudoLegalMoves(pos, type, board, pseudo_legal_moves);
 
     char enemy_color = (board.turn == 'W') ? 'b' : 'W';
 
-    for (Move move : pseudo_legal_moves){
+    for (const Move move : pseudo_legal_moves){
         char original_turn = board.turn;
         MoveHistory History = simulateMove(move, board);
         int king_pos = (original_turn == 'W') ? board.white_king_pos : board.black_king_pos;
@@ -442,6 +440,4 @@ std::vector<Move> MoveGenerator::generateLegalMoves(int pos, char type, Board &b
         }
         undoMove(History, board);
     }
-
-    return legal_moves;
 }

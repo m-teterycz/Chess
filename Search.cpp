@@ -1,10 +1,8 @@
 #include "Search.hpp"
 #include "MoveHistory.hpp"
 
-#include <unordered_map>
-
 int Search::to64(int pos){
-    return (pos / 16) * 8 + pos % 16;
+    return ((pos >> 4) << 3) | (pos & 7);
 }
 
 int Search::evaluate(const Board &board){
@@ -12,18 +10,19 @@ int Search::evaluate(const Board &board){
     
     for (int i = 0; i < board.squares.size(); i++){
         if (i & 0x88){
+            i += 7;
             continue;
         }
 
-        char piece = board.squares[i];
-        if (piece != '.'){
-            evaluation += piece_values.at(piece) + positionalEvaluation(piece, i);
+        if (board.squares[i] != '.'){
+            evaluation += piece_values[board.squares[i]] + positionalEvaluation(i, board);
         }
     }
     return evaluation;
 }
 
-int Search::positionalEvaluation(char piece_type, int pos){
+int Search::positionalEvaluation(int pos, const Board &board){
+    char piece_type = board.squares[pos];
     pos = to64(pos);
     switch (piece_type){
         case 'P':
@@ -78,65 +77,74 @@ int Search::positionalEvaluation(char piece_type, int pos){
 
         case 'K':
         case 'k':
-        {
-            if (piece_type == 'K'){
-                return white_king_position_table[pos];
-            }
-            int mirrored_pos = pos ^ 56;
-            return -white_king_position_table[mirrored_pos];            
+        {   
+            if (board.piece_count > 17){
+                if (piece_type == 'K'){
+                    return white_king_position_table_early[pos];
+                }
+                int mirrored_pos = pos ^ 56;
+                return -white_king_position_table_early[mirrored_pos];
+            } else {
+                if (piece_type == 'K'){
+                    return white_king_position_table_endgame[pos];
+                }
+                int mirrored_pos = pos ^ 56;
+                return -white_king_position_table_endgame[mirrored_pos];
+            }            
         }
     }
     return 0;
 }
 
-int Search::negamax(int depth, int alpha, int beta, Board &board){ // Alpha is the best score initial player can get and beta is the best score the other player can get
+int Search::negamax(int depth, int alpha, int beta, int ply, Board &board){ // Alpha is the best score initial player can get and beta is the best score the other player can get
     constexpr int INF = 2000000;
     constexpr int MATE = 1000000;
 
-    int score = -INF;
-    int best_score = -INF;
-    bool has_legal_moves = false;  
-
-    for (int i = 0; i < board.squares.size(); i++){
-        char piece = board.squares[i];
-        if (piece == '.' || i & 0X88 || board.turn != generator.getPieceColor(i, board)){ // checks if the square is valid, the piece is the player's and its not an empty square
-            continue;
-        }
-
-        auto moves = generator.generateLegalMoves(i, piece, board);
-        if (moves.size() != 0){
-            has_legal_moves = true;
-        }
-
-        if (depth == 0){
-            continue;
-        }
-
-        for (auto move : moves){
-            MoveHistory history = generator.simulateMove(move, board);
-            score = -negamax(depth - 1, -beta, -alpha, board);
-            generator.undoMove(history, board);
-
-            best_score = std::max(score, best_score);
-            alpha = std::max(alpha, score);
-
-            if (alpha >= beta){
-                break;
-            }
-        }
-    }
-    if (!has_legal_moves){
-        char color = (board.turn == 'W') ? 'b' : 'W';
-        int king_pos = generator.getKingPos(board.turn, board);
-        if (generator.isSquareAttacked(king_pos, color, board)){
-            return -MATE;
-        }else{
-            return 0;
-        }
-    }
     if (depth == 0){
         int color = (board.turn == 'W') ? 1 : -1;
         return color * evaluate(board);
+    }
+
+    std::vector<Move>& legal_moves = move_stack[ply];
+    legal_moves.clear();
+    int score = -INF;
+    int best_score = -INF;
+
+    for (int i = 0; i < board.squares.size(); i++){
+        if (i & 0x88){
+            i += 7;
+            continue;
+        }
+
+        char piece = board.squares[i];
+        if (piece == '.' || board.turn != generator.getPieceColor(i, board)){ // checks if the square is valid, the piece is the player's and its not an empty square
+            continue;
+        }
+
+        generator.generateLegalMoves(i, piece, board, legal_moves, pseudo_buffer);
+    }
+
+    for (const auto& move : legal_moves){
+        MoveHistory history = generator.simulateMove(move, board);
+        score = -negamax(depth - 1, -beta, -alpha, ply + 1, board);
+        generator.undoMove(history, board);
+
+        best_score = std::max(score, best_score);
+        alpha = std::max(alpha, score);
+
+        if (alpha >= beta){
+            break;
+        }
+    }
+
+    if (legal_moves.empty()){
+        char color = (board.turn == 'W') ? 'b' : 'W';
+        int king_pos = generator.getKingPos(board.turn, board);
+        if (generator.isSquareAttacked(king_pos, color, board)){
+            return -MATE + ply; // prefers faster mates.
+        }else{
+            return 0;
+        }
     }
     return best_score;
 }
@@ -144,27 +152,38 @@ int Search::negamax(int depth, int alpha, int beta, Board &board){ // Alpha is t
 Move Search::findBestMove(int depth, Board &board){
     constexpr int INF = 2000000;
 
+    int alpha = -INF;
+    int beta = INF;
     int best_score = -INF;
     Move best_move;
 
+    std::vector<Move>& legal_moves = move_stack[0];
+    legal_moves.clear();
+
     for (int i = 0; i < board.squares.size(); i++){
+        if (i & 0x88){
+            i += 7;
+            continue;
+        }
         char piece = board.squares[i];
-        if (piece == '.' || i & 0X88 || board.turn != generator.getPieceColor(i, board)){
+        if (piece == '.' || board.turn != generator.getPieceColor(i, board)){
             continue;
         }
 
-        auto moves = generator.generateLegalMoves(i, piece, board);
-        for (auto move : moves){
-            MoveHistory history = generator.simulateMove(move, board);
-            int score = -negamax(depth - 1, -INF, INF, board);
-            generator.undoMove(history, board);
-
-            if (score > best_score){
-                best_move = move;
-                best_score = score;
-            }
-        }    
+        generator.generateLegalMoves(i, piece, board, legal_moves, pseudo_buffer);
     }
+
+    for (const auto& move : legal_moves){
+        MoveHistory history = generator.simulateMove(move, board);
+        int score = -negamax(depth - 1, -beta, -alpha, 1, board);
+        generator.undoMove(history, board);
+
+        if (score > best_score){
+            best_move = move;
+            best_score = score;
+        }
+        alpha = std::max(alpha, score);
+    }    
     return best_move;
 }
 

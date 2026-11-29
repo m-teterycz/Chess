@@ -31,6 +31,10 @@ int main() {
 
         else if (command == "MOVES") {
             int pos;
+            std::vector<Move> legal_moves;
+            std::vector<Move> pseudo_legal_moves;
+            legal_moves.reserve(64);
+
             if (!(std::cin >> pos)) break;
 
             if (!onBoard(pos) || board.squares[pos] == '.') {
@@ -39,11 +43,11 @@ int main() {
             }
 
             char piece = board.squares[pos];
-            auto moves = generator.generateLegalMoves(
-                pos, piece, board
+            generator.generateLegalMoves(
+                pos, piece, board, legal_moves, pseudo_legal_moves
             );
 
-            for (Move move : moves) {
+            for (Move move : legal_moves) {
                 std::cout << move.to << ' ';
             }
             std::cout << '\n' << std::flush;
@@ -52,6 +56,10 @@ int main() {
         else if (command == "MOVE") {
             int from, to;
             char promotion;
+
+            std::vector<Move> legal_moves;
+            std::vector<Move> pseudo_legal_moves;
+            legal_moves.reserve(64);
 
             if (!(std::cin >> from >> to >> promotion)) break;
 
@@ -69,14 +77,14 @@ int main() {
             }
 
             // Generate legal moves
-            auto moves = generator.generateLegalMoves(
-                from, board.squares[from], board
+            generator.generateLegalMoves(
+                from, board.squares[from], board, legal_moves, pseudo_legal_moves
             );
 
             // Find a move matching the requested destination and promotion
             auto it = std::find_if(
-                moves.begin(),
-                moves.end(),
+                legal_moves.begin(),
+                legal_moves.end(),
                 [from, to, promotion](const Move& move) {
                     return move.from == from &&
                         move.to == to &&
@@ -85,7 +93,7 @@ int main() {
             );
 
             // Check whether the move exists
-            if (it == moves.end()) {
+            if (it == legal_moves.end()) {
                 std::cout << "ERR\n" << std::flush;
                 continue;
             }

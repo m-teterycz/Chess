@@ -15,6 +15,7 @@ class Board{
     public:
         int white_king_pos = 116;
         int black_king_pos = 4;
+        int piece_count = 0;
         std::array<char, 128> squares;
         char turn;
         int en_passant_capture_square;
