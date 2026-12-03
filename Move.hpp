@@ -1,7 +1,7 @@
 #pragma once
 
 struct Move {
-    int from;
-    int to;
+    int from = -1;
+    int to = -1;
     char promotion = '.';
 };

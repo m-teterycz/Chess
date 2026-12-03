@@ -105,26 +105,16 @@ int Search::negamax(int depth, int alpha, int beta, int ply, Board &board){ // A
         return color * evaluate(board);
     }
 
-    std::vector<Move>& legal_moves = move_stack[ply];
-    legal_moves.clear();
+    std::array<Move, 256> legal_moves;
+    int move_count = 0;
     int score = -INF;
     int best_score = -INF;
+    int king_pos = (board.turn == 'W') ? board.white_king_pos : board.black_king_pos;
 
-    for (int i = 0; i < board.squares.size(); i++){
-        if (i & 0x88){
-            i += 7;
-            continue;
-        }
+    generator.generateLegalMoves(board, legal_moves, move_count);
 
-        char piece = board.squares[i];
-        if (piece == '.' || board.turn != generator.getPieceColor(i, board)){ // checks if the square is valid, the piece is the player's and its not an empty square
-            continue;
-        }
-
-        generator.generateLegalMoves(i, piece, board, legal_moves, pseudo_buffer);
-    }
-
-    for (const auto& move : legal_moves){
+    for (int i = 0; i < move_count; i++){
+        const Move& move = legal_moves[i];
         MoveHistory history = generator.simulateMove(move, board);
         score = -negamax(depth - 1, -beta, -alpha, ply + 1, board);
         generator.undoMove(history, board);
@@ -137,9 +127,8 @@ int Search::negamax(int depth, int alpha, int beta, int ply, Board &board){ // A
         }
     }
 
-    if (legal_moves.empty()){
+    if (move_count == 0){
         char color = (board.turn == 'W') ? 'b' : 'W';
-        int king_pos = generator.getKingPos(board.turn, board);
         if (generator.isSquareAttacked(king_pos, color, board)){
             return -MATE + ply; // prefers faster mates.
         }else{
@@ -155,25 +144,15 @@ Move Search::findBestMove(int depth, Board &board){
     int alpha = -INF;
     int beta = INF;
     int best_score = -INF;
+    int move_count = 0;
     Move best_move;
 
-    std::vector<Move>& legal_moves = move_stack[0];
-    legal_moves.clear();
+    std::array<Move, 256> legal_moves;
 
-    for (int i = 0; i < board.squares.size(); i++){
-        if (i & 0x88){
-            i += 7;
-            continue;
-        }
-        char piece = board.squares[i];
-        if (piece == '.' || board.turn != generator.getPieceColor(i, board)){
-            continue;
-        }
+    generator.generateLegalMoves(board, legal_moves, move_count);
 
-        generator.generateLegalMoves(i, piece, board, legal_moves, pseudo_buffer);
-    }
-
-    for (const auto& move : legal_moves){
+    for (int i = 0; i < move_count; i++){
+        const Move& move = legal_moves[i];
         MoveHistory history = generator.simulateMove(move, board);
         int score = -negamax(depth - 1, -beta, -alpha, 1, board);
         generator.undoMove(history, board);

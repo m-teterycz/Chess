@@ -11,18 +11,10 @@ class Search{
 private:
     MoveGenerator generator;
     static constexpr int MAX_PLY = 64;
-    std::vector<std::vector<Move>> move_stack;
-    std::vector<Move> pseudo_buffer;
 
 public:
     std::array<int, 128> piece_values{};
     Search(){
-        move_stack.resize(MAX_PLY);
-        for (int ply = 0; ply < MAX_PLY; ++ply) {
-            move_stack[ply].reserve(256);
-        }
-        pseudo_buffer.reserve(32);
-
         piece_values['P'] = 100;
         piece_values['N'] = 320;
         piece_values['B'] = 330;

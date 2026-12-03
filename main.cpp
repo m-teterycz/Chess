@@ -31,9 +31,8 @@ int main() {
 
         else if (command == "MOVES") {
             int pos;
-            std::vector<Move> legal_moves;
-            std::vector<Move> pseudo_legal_moves;
-            legal_moves.reserve(64);
+            int move_count = 0;
+            std::array<Move, 256> legal_moves;
 
             if (!(std::cin >> pos)) break;
 
@@ -42,13 +41,16 @@ int main() {
                 continue;
             }
 
-            char piece = board.squares[pos];
             generator.generateLegalMoves(
-                pos, piece, board, legal_moves, pseudo_legal_moves
+                board, legal_moves, move_count
             );
 
-            for (Move move : legal_moves) {
-                std::cout << move.to << ' ';
+            for (int i = 0; i < move_count; i++) {
+                const Move& move = legal_moves[i];
+
+                if (move.from == pos){
+                    std::cout << move.to << ' ';
+                }
             }
             std::cout << '\n' << std::flush;
         }
@@ -56,10 +58,9 @@ int main() {
         else if (command == "MOVE") {
             int from, to;
             char promotion;
+            int move_count = 0;
 
-            std::vector<Move> legal_moves;
-            std::vector<Move> pseudo_legal_moves;
-            legal_moves.reserve(64);
+            std::array<Move, 256> legal_moves;
 
             if (!(std::cin >> from >> to >> promotion)) break;
 
@@ -78,13 +79,13 @@ int main() {
 
             // Generate legal moves
             generator.generateLegalMoves(
-                from, board.squares[from], board, legal_moves, pseudo_legal_moves
+                board, legal_moves, move_count
             );
 
             // Find a move matching the requested destination and promotion
             auto it = std::find_if(
                 legal_moves.begin(),
-                legal_moves.end(),
+                legal_moves.begin() + move_count,
                 [from, to, promotion](const Move& move) {
                     return move.from == from &&
                         move.to == to &&
@@ -93,7 +94,7 @@ int main() {
             );
 
             // Check whether the move exists
-            if (it == legal_moves.end()) {
+            if (it == legal_moves.begin() + move_count) {
                 std::cout << "ERR\n" << std::flush;
                 continue;
             }

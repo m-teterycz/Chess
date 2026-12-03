@@ -12,7 +12,7 @@ pygame.font.init()
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
 clock = pygame.time.Clock()
 
-player_color = "w"
+player_color = "W"
 engine_color = "b"
 engine_enabled = True
 
@@ -28,9 +28,9 @@ move_made = False
 game_over = False
 game.engine_enabled = True
 
-for i in range(1):
+for i in range(4):
     start = time.time_ns()
-    print(engine.perft(1))
+    print(engine.perft(5))
     print((time.time_ns() - start) / (10 ** 9))
 
 while running:
@@ -38,7 +38,9 @@ while running:
     screen.fill((128, 128, 128))
 
     if game.engine_enabled and game.turn != player_color:
+        start = time.time()
         best_move = engine.engine_best_move(6)
+        print(f"time taken to get move {time.time() - start}")
         engine.move_to(int(best_move[0]), int(best_move[1]), best_move[2])
         game.turn = "b" if game.turn == "W" else "W"
         move_made = True
