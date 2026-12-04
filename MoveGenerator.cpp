@@ -6,11 +6,12 @@
 #include <array>
 #include <cctype>
 
-bool MoveGenerator::checkEnemy(char piece1, char piece2){
-    if (piece1 != '.' && piece2 != '.'){
-        return isupper(piece1) != isupper(piece2);
+bool MoveGenerator::checkEnemy(char piece1, char piece2) {
+    if (piece1 == '.' || piece2 == '.') {
+        return false;
     }
-    return false;
+
+    return (piece1 >= 'A' && piece1 <= 'Z') != (piece2 >= 'A' && piece2 <= 'Z');
 }
 
 bool constexpr inline MoveGenerator::checkValidBounds(int destination){
@@ -95,9 +96,8 @@ bool MoveGenerator::isSquareAttacked(int pos, char attacking_color, const Board&
 
         if (checkValidBounds(current_square)){
             char piece_at_square = board.squares[current_square];
-            char piece_at_square_color = getPieceColor(current_square, board);
             
-            if ((piece_at_square == 'p' || piece_at_square == 'P') && attacking_color == piece_at_square_color){
+            if (attacking_color == 'W' ? piece_at_square == 'P' : piece_at_square == 'p'){
                 return true;
             }
         }
@@ -107,9 +107,8 @@ bool MoveGenerator::isSquareAttacked(int pos, char attacking_color, const Board&
         int current_square = pos + offset;
         if (checkValidBounds(current_square)){
             char piece_at_square = board.squares[current_square];
-            char piece_at_square_color = getPieceColor(current_square, board);
 
-            if ((piece_at_square == 'N' || piece_at_square == 'n') && attacking_color == piece_at_square_color){
+            if (attacking_color == 'W' ? piece_at_square == 'N' : piece_at_square == 'n'){
                 return true;
             }
         }
@@ -119,8 +118,7 @@ bool MoveGenerator::isSquareAttacked(int pos, char attacking_color, const Board&
         int current_square = pos + offset;
         if (checkValidBounds(current_square)){
             char piece_at_square = board.squares[current_square];
-            char piece_at_square_color = getPieceColor(current_square, board);
-            if (piece_at_square_color == attacking_color && (piece_at_square == 'K' || piece_at_square == 'k')){
+            if (attacking_color == 'W' ? piece_at_square == 'K' : piece_at_square == 'k'){
                 return true;
             }
         }
@@ -156,7 +154,7 @@ void MoveGenerator::generateValidHopMoves(int pos, std::span<const int> offsets,
 }
 
 void MoveGenerator::generateCastlingMoves(int pos, const Board &board, std::array<Move, 256>& moves, int& move_count){
-    char king_color = getPieceColor(pos, board);
+    char king_color = (board.squares[pos] == 'K') ? 'W' : 'b';
     char attacking_color = (king_color == 'b') ? 'W' : 'b';
 
     if (king_color == 'b' && pos == 4 && board.squares[4] == 'k') {
@@ -298,6 +296,10 @@ int MoveGenerator::perft(int depth, Board &board){
     int move_count;
     generateLegalMoves(board, legal_moves, move_count);
 
+    if (depth == 1){
+        return move_count;
+    }
+
     for (int i = 0; i < move_count; i++){
         MoveHistory history = simulateMove(legal_moves[i], board);
         nodes += perft(depth - 1, board);
@@ -371,6 +373,7 @@ void MoveGenerator::undoMove(const MoveHistory &history, Board &board){
         board.squares[history.move_made.to] = '.';
         int captured_pawn_square = (moved_piece == 'P') ? (history.move_made.to + 16) : (history.move_made.to - 16);
         board.squares[captured_pawn_square] = history.captured_piece;
+        board.piece_count++;
     } else {
         board.squares[history.move_made.to] = history.captured_piece;
     }

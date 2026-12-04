@@ -129,7 +129,7 @@ int main() {
 
             if (!(std::cin >> depth)) break;
 
-            if (depth < 0 || depth > 6) {
+            if (depth < 0 || depth > 7) {
                 std::cout << "ERR\n" << std::flush;
                 continue;
             }
@@ -143,7 +143,7 @@ int main() {
             int depth;
             std::cin >> depth;
 
-            if (depth < 0 || depth > 6) {
+            if (depth < 0 || depth > 7) {
                 std::cout << "ERR\n" << std::flush;
                 continue;
             }

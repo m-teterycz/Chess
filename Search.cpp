@@ -78,6 +78,14 @@ int Search::positionalEvaluation(int pos, const Board &board){
         case 'K':
         case 'k':
         {   
+            /*
+            if (piece_type == 'K'){
+                return white_king_position_table_early[pos];
+            }
+            int mirrored_pos = pos ^ 56;
+            return -white_king_position_table_early[mirrored_pos];
+            */
+            
             if (board.piece_count > 17){
                 if (piece_type == 'K'){
                     return white_king_position_table_early[pos];

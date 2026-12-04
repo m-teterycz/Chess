@@ -28,9 +28,9 @@ move_made = False
 game_over = False
 game.engine_enabled = True
 
-for i in range(4):
+for i in range(10):
     start = time.time_ns()
-    print(engine.perft(5))
+    print(engine.perft(6))
     print((time.time_ns() - start) / (10 ** 9))
 
 while running:
