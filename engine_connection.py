@@ -81,9 +81,21 @@ class ChessEngine:
             raise ValueError("GETBESTMOVE FAILED")
 
         response = response.split(" ")
-        for i,x in enumerate(response):
-            if x.isnumeric():
-                response[i] = to64(int(x))
+
+        return [to64(int(response[0])), to64(int(response[1])), response[2], response[3]]
+
+    def setboard(self, FEN):
+        response = self.send(f"SETBOARD {FEN}")
+
+        if response == "ERR":
+            raise ValueError("SETBOARD FAILED")
+
+        return response
+
+    def getturn(self):
+        response = self.send("GETTURN")
+        if response == "ERR":
+            raise ValueError("SETBOARD FAILED")
 
         return response
 

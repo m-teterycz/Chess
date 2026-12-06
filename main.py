@@ -1,60 +1,90 @@
-import pygame, time
+import pygame, threading, queue
 from renderer import Renderer
 from game import Game
 from engine_connection import ChessEngine
 
-WIDTH = 850
+WIDTH = 800
 HEIGHT = 800
 
+pygame.display.set_icon(pygame.image.load('chess_icon.ico'))
+pygame.display.set_caption('Chess')
 pygame.init()
 pygame.font.init()
 
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
 clock = pygame.time.Clock()
 
-player_color = "W"
-engine_color = "b"
-engine_enabled = True
-
-
 renderer = Renderer(screen, WIDTH, HEIGHT)
 
+engine_enabled = False
 engine = ChessEngine()
-game = Game(screen, WIDTH, HEIGHT, engine_enabled, renderer, engine)
 
-game.turn = "W"
+game = Game(screen, WIDTH, HEIGHT, engine_enabled, renderer, engine, engine.getturn())
+
 running = True
-move_made = False
 game_over = False
-game.engine_enabled = True
 
-for i in range(10):
-    start = time.time_ns()
-    print(engine.perft(6))
-    print((time.time_ns() - start) / (10 ** 9))
+engine_results = queue.Queue()
+engine_thinking = False
+
+def search():
+    try:
+        best_move = engine.engine_best_move(game.engine_depth)
+        engine_results.put(best_move)
+    except Exception as error:
+        engine_results.put(error)
 
 while running:
     clock.tick(60)
-    screen.fill((128, 128, 128))
+    screen.fill((0, 0, 0))
 
-    if game.engine_enabled and game.turn != player_color:
-        start = time.time()
-        best_move = engine.engine_best_move(6)
-        print(f"time taken to get move {time.time() - start}")
-        engine.move_to(int(best_move[0]), int(best_move[1]), best_move[2])
-        game.turn = "b" if game.turn == "W" else "W"
-        move_made = True
+    if not engine_thinking:
+        board = engine.get_board()
 
+
+    if game.engine_enabled and game.turn != game.player_color and game_over == False and game.game_state == "Playing" and not engine_thinking:
+        engine_thinking = True
+        threading.Thread(
+            target=search,
+            daemon=True
+        ).start()
+
+    if not engine_results.empty():
+        best_move = engine_results.get()
+        engine_thinking = False
+
+        if isinstance(best_move, Exception):
+            print("Engine error:", best_move)
+        else:
+            engine.move_to(
+                int(best_move[0]),
+                int(best_move[1]),
+                best_move[2]
+            )
+
+            game.turn = "b" if game.turn == "W" else "W"
+
+            board = engine.get_board()
+
+    # INPUT HANDLING
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
-        if event.type == pygame.MOUSEBUTTONDOWN:
+
+        elif event.type == pygame.MOUSEBUTTONDOWN and game.game_state == "Playing":
             if event.button == 1:
-                mouse_pos = event.pos
+                if game_over:
+                    if game.restart_rect.collidepoint(event.pos):
+                        game.reset_game(engine)
+                        game_over = False
+                    elif game.menu_rect.collidepoint(event.pos):
+                        game.reset_game(engine)
+                        game.game_state = "Menu"
+                        game_over = False
+
                 if game.engine_enabled:
-                    if game.turn == player_color:
-                        game.get_clicked_piece(mouse_pos, engine)
-                        print(game.possible_moves)
+                    if game.turn == game.player_color:
+                        game.get_clicked_piece(event.pos, engine)
                         if game.check_promotion():
                             renderer.draw(engine.get_board())
                             choice = game.handle_promote_screen()
@@ -65,9 +95,8 @@ while running:
                             game.make_move(engine, choice)
                         else:
                             game.make_move(engine)
-                        move_made = True
                 else:
-                    game.get_clicked_piece(mouse_pos, engine)
+                    game.get_clicked_piece(event.pos, engine)
 
                     if game.check_promotion():
                         renderer.draw(engine.get_board())
@@ -79,19 +108,46 @@ while running:
                         game.make_move(engine, choice)
                     else:
                         game.make_move(engine)
-                    move_made = True
-    
-    if move_made:
-        """
-        while game.check_and_display_gameend(engine):
-            renderer.draw(engine.get_board())
-            game.check_and_display_gameend(engine)
-            pygame.display.flip()
-        """
-        move_made = False
-    
-    renderer.draw(engine.get_board())
-    #renderer.draw_eval_bar(0)
+
+        elif event.type == pygame.MOUSEBUTTONDOWN and game.game_state == "Menu":
+            if game.play_rect.collidepoint(event.pos) and event.button == 1:
+                game.game_state = "Playing"
+            elif game.settings_rect.collidepoint(event.pos) and event.button == 1:
+                game.game_state = "Settings"
+            elif game.quit_rect.collidepoint(event.pos) and event.button == 1:
+                running = False
+
+        elif event.type == pygame.MOUSEBUTTONDOWN and game.game_state == "Settings":
+            if game.engine_rect.collidepoint(event.pos) and event.button == 1:
+                game.engine_enabled = True if game.engine_enabled == False else False
+            elif game.engine_enabled:
+                if game.depth_minus_rect.collidepoint(event.pos) and event.button == 1:
+                    if game.engine_depth != 1:
+                        game.engine_depth -= 1
+                elif game.depth_plus_rect.collidepoint(event.pos) and event.button == 1:
+                    if game.engine_depth != 7:
+                        game.engine_depth += 1
+                elif game.colour_settings_rect.collidepoint(event.pos) and event.button == 1:
+                    game.player_color = "W" if game.player_color == "b" else "b"
+            if game.back_rect.collidepoint(event.pos) and event.button == 1:
+                game.game_state = "Menu"
+            
+
+    # Rendering section
+
+    renderer.draw(board)
+
+    if game.game_state == "Menu":
+        game.display_menu()
+    elif game.game_state == "Settings":
+        game.display_settings()
+
+    if not engine_thinking and game.game_state == "Playing" and not game_over:
+        if game.check_gameend(board):
+            game_over = True
+
+    if game_over:
+        game.display_gameend()
 
 
     pygame.display.flip()

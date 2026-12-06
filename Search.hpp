@@ -111,6 +111,6 @@ public:
     int evaluate(const Board &board);
     int positionalEvaluation(int pos, const Board &board);
     int to64(int pos);
-    int negamax(int depth, int alpha, int beta, int ply, Board &board);
-    Move findBestMove(int depth, Board &board);
+    int negamax(int depth, int alpha, int beta, int ply, Board &board, int &nodes_searched);
+    Move findBestMove(int depth, Board &board, int &nodes_searched);
 };

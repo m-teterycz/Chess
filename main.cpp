@@ -141,22 +141,35 @@ int main() {
 
         else if (command == "BESTMOVE"){
             int depth;
+            int nodes_searched = 0;
             std::cin >> depth;
 
-            if (depth < 0 || depth > 7) {
+            if (depth < 0 || depth > 8) {
                 std::cout << "ERR\n" << std::flush;
                 continue;
             }
 
-            auto best_move = MoveSearch.findBestMove(depth, board);
-            std::cout << best_move.from << ' ' << best_move.to << ' ' << best_move.promotion << '\n' << std::flush;
+            auto best_move = MoveSearch.findBestMove(depth, board, nodes_searched);
+            std::cout << best_move.from << ' ' << best_move.to << ' ' << best_move.promotion << ' ' << nodes_searched << '\n' << std::flush;
+        }
+
+        else if (command == "SETBOARD"){
+            std::string FEN;
+            std::getline(std::cin >> std::ws, FEN);
+
+            board = Board(FEN);
+            std::cout << "SUCCESS" << std::endl;
+        }
+
+        else if (command == "GETTURN"){
+            std::cout << board.turn << std::endl;
         }
 
         else if (command == "QUIT") {
             std::cout << "BYE\n" << std::flush;
             break;
         }
-
+        
         else {
             std::cout << "ERR\n" << std::flush;
         }

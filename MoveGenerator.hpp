@@ -2,6 +2,7 @@
 
 #include <array>
 #include <span>
+#include <cstdint>
 #include "Move.hpp"
 #include "MoveHistory.hpp"
 
@@ -15,7 +16,7 @@ class MoveGenerator{
         bool isSquareAttacked(int king_pos, char attacking_color, const Board &board);
         char getPieceColor(int pos, const Board& board);
         
-        int perft(int depth, Board &board);
+        std::uint64_t perft(int depth, Board &board);
         int getKingPos(char color, const Board &board);
         void generateValidSlidingMoves(int pos, std::span<const int> offsets, const Board &board, std::array<Move, 256>& moves, int& move_count);
         void generateValidHopMoves(int pos, std::span<const int> offsets, const Board &board, std::array<Move, 256>& moves, int& move_count);

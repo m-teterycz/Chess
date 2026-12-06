@@ -5,6 +5,7 @@
 
 #include <array>
 #include <cctype>
+#include <cstdint>
 
 bool MoveGenerator::checkEnemy(char piece1, char piece2) {
     if (piece1 == '.' || piece2 == '.') {
@@ -286,19 +287,15 @@ void MoveGenerator::generatePseudoLegalMoves(int pos, char type, const Board &bo
     }
 }
 
-int MoveGenerator::perft(int depth, Board &board){
+std::uint64_t MoveGenerator::perft(int depth, Board &board){
     if (depth == 0){
         return 1;
     }
 
     std::array<Move, 256> legal_moves;
-    int nodes = 0;
+    std::uint64_t nodes = 0;
     int move_count;
     generateLegalMoves(board, legal_moves, move_count);
-
-    if (depth == 1){
-        return move_count;
-    }
 
     for (int i = 0; i < move_count; i++){
         MoveHistory history = simulateMove(legal_moves[i], board);

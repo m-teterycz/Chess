@@ -104,7 +104,8 @@ int Search::positionalEvaluation(int pos, const Board &board){
     return 0;
 }
 
-int Search::negamax(int depth, int alpha, int beta, int ply, Board &board){ // Alpha is the best score initial player can get and beta is the best score the other player can get
+int Search::negamax(int depth, int alpha, int beta, int ply, Board &board, int &nodes_searched){ // Alpha is the best score initial player can get and beta is the best score the other player can get
+    nodes_searched++;
     constexpr int INF = 2000000;
     constexpr int MATE = 1000000;
 
@@ -124,7 +125,7 @@ int Search::negamax(int depth, int alpha, int beta, int ply, Board &board){ // A
     for (int i = 0; i < move_count; i++){
         const Move& move = legal_moves[i];
         MoveHistory history = generator.simulateMove(move, board);
-        score = -negamax(depth - 1, -beta, -alpha, ply + 1, board);
+        score = -negamax(depth - 1, -beta, -alpha, ply + 1, board, nodes_searched);
         generator.undoMove(history, board);
 
         best_score = std::max(score, best_score);
@@ -146,7 +147,7 @@ int Search::negamax(int depth, int alpha, int beta, int ply, Board &board){ // A
     return best_score;
 }
 
-Move Search::findBestMove(int depth, Board &board){
+Move Search::findBestMove(int depth, Board &board, int& nodes_searched){
     constexpr int INF = 2000000;
 
     int alpha = -INF;
@@ -162,7 +163,7 @@ Move Search::findBestMove(int depth, Board &board){
     for (int i = 0; i < move_count; i++){
         const Move& move = legal_moves[i];
         MoveHistory history = generator.simulateMove(move, board);
-        int score = -negamax(depth - 1, -beta, -alpha, 1, board);
+        int score = -negamax(depth - 1, -beta, -alpha, 1, board, nodes_searched);
         generator.undoMove(history, board);
 
         if (score > best_score){
