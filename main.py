@@ -6,7 +6,7 @@ from engine_connection import ChessEngine
 WIDTH = 800
 HEIGHT = 800
 
-pygame.display.set_icon(pygame.image.load('chess_icon.ico'))
+pygame.display.set_icon(pygame.image.load('assets/chess_icon.ico'))
 pygame.display.set_caption('Chess')
 pygame.init()
 pygame.font.init()

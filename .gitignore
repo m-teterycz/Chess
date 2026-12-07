@@ -1,15 +1,25 @@
-# Python
-.venv/
+# Python bytecode and caches
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
 
-# Compiled C++ / Python
+# Virtual environments
+.venv/
+venv/
+
+# Python build output
 build/
 dist/
 *.egg-info/
-*.pyd
-*.obj
+
+# C++ build output
 *.exe
+*.o
+*.obj
+*.a
+*.so
 *.dll
 *.lib
 *.exp
+*.pdb
+*.ilk
