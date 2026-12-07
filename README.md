@@ -103,9 +103,4 @@ For a quick manual check, build the executable, open a terminal in the repositor
 - The engine is a learning project and is not intended to compete with established chess engines.
 - The engine interface is custom rather than UCI-compatible.
 - The current search/evaluation is relatively basic; it does not include an opening book or endgame tablebases.
-- Draw handling is incomplete. Do not assume that all repetition, 50-move/75-move and insufficient-material draw rules are implemented.
-- `ChessEval.pth`, if retained in the repository, is not loaded by this application. The active C++ evaluator is implemented in `Search.cpp` using material values and piece-square tables.
-
-## License
-
-Add the license you intend to distribute this project under. If you choose MIT, include the standard MIT `LICENSE` file and your copyright notice.
+- Draw handling is incomplete. Do not assume that all repetition, 50-move/75-move and insufficient-material draw rules are implemented
